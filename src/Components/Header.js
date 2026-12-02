@@ -4,7 +4,7 @@ import User from "../assets/userAccount.jpeg";
 import { auth } from "../utils/firebase";
 import { signOut, onAuthStateChanged } from "firebase/auth";
 import { useDispatch, useSelector } from "react-redux";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addUser, removeUser } from "../utils/userSlice";
 import { toggleGptSearchView } from "../utils/gptSlice";
 import { SUPPORTED_LANGUAGES } from "../utils/constants";
@@ -17,7 +17,60 @@ const Header = () => {
   const showGptSearch = useSelector((store) => store.gpt.showGptSearch);
   const languageKey = useSelector((store) => store.config.language);
 
+  // User menu dropdown: opens on hover (desktop) or click/tap (mobile)
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  const closeTimer = useRef(null);
+  const openedByHover = useRef(false);
+
+  const handleMenuMouseEnter = () => {
+    clearTimeout(closeTimer.current);
+    if (!menuOpen) openedByHover.current = true;
+    setMenuOpen(true);
+  };
+
+  const handleMenuMouseLeave = () => {
+    closeTimer.current = setTimeout(() => {
+      setMenuOpen(false);
+      openedByHover.current = false;
+    }, 200);
+  };
+
+  const handleMenuClick = () => {
+    // If hover already opened it, the first click keeps it open instead of closing it.
+    if (openedByHover.current) {
+      openedByHover.current = false;
+      setMenuOpen(true);
+    } else {
+      setMenuOpen((open) => !open);
+    }
+  };
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+        openedByHover.current = false;
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+
   const handleSignOut = () => {
+    setMenuOpen(false);
     signOut(auth)
       .then(() => {
         // Sign-out successful.
@@ -84,14 +137,59 @@ const Header = () => {
           >
             {showGptSearch ? "🏠 Home" : "GPT Search 🔍"}
           </button>
-          <img
-            className="w-12 h-12 hidden md:block"
-            src={user?.photoURL ? user?.photoURL : User}
-            alt="user logo"
-          />
-          <button onClick={handleSignOut} className="font-bold text-white">
-            [Sign Out]
-          </button>
+          <div
+            ref={menuRef}
+            className="relative my-2"
+            onMouseEnter={handleMenuMouseEnter}
+            onMouseLeave={handleMenuMouseLeave}
+          >
+            <button
+              type="button"
+              onClick={handleMenuClick}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label="Account menu"
+              className="flex items-center gap-1 text-white focus:outline-none"
+            >
+              <img
+                className="w-10 h-10 md:w-12 md:h-12 rounded-md object-cover"
+                src={user?.photoURL ? user?.photoURL : User}
+                alt="user logo"
+              />
+              <span
+                className={
+                  "text-xs transition-transform duration-200 " +
+                  (menuOpen ? "rotate-180" : "")
+                }
+              >
+                ▼
+              </span>
+            </button>
+
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-56 rounded-md border border-zinc-700 bg-black bg-opacity-90 text-white shadow-xl backdrop-blur-sm"
+              >
+                <div className="px-4 py-3 border-b border-zinc-700">
+                  <p className="font-semibold truncate">
+                    {user?.displayName || "Viz-flix User"}
+                  </p>
+                  {user?.email && (
+                    <p className="text-xs text-zinc-400 truncate">{user.email}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleSignOut}
+                  className="w-full text-left px-4 py-3 text-sm hover:bg-zinc-800 rounded-b-md"
+                >
+                  Sign out of Viz-flix
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
