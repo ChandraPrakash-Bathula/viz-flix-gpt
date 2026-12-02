@@ -1,4 +1,4 @@
-import { API_OPTIONS } from "../utils/constants";
+import { tmdbUrl } from "../utils/constants";
 import { useEffect } from "react";
 import {useDispatch,useSelector} from "react-redux"
 import {addNowPlayingMovies} from "../utils/movieSlice"
@@ -11,8 +11,7 @@ const useNowPlayingMovies = () => {
     );
     const getNowPlayingMovies = async () => {
       const data = await fetch(
-        "https://api.themoviedb.org/3/movie/now_playing?language=en-US&page=1",
-        API_OPTIONS
+        tmdbUrl("movie/now_playing", { language: "en-US", page: "1" })
       );
       const json = await data.json();
       dispatch(addNowPlayingMovies(json.results))

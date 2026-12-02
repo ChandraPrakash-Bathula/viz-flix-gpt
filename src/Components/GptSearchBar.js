@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import language from "../utils/languageConstants";
 import { useDispatch, useSelector } from "react-redux";
-import { API_OPTIONS } from "../utils/constants";
+import { tmdbUrl } from "../utils/constants";
 import { addGptMovieResult } from "../utils/gptSlice";
 
 const GptSearchBar = () => {
@@ -15,10 +15,12 @@ const GptSearchBar = () => {
   //searching Movie in TMDB
   const searchMovieTMDB = async (movie) => {
     const data = await fetch(
-      "https://api.themoviedb.org/3/search/movie?query=" +
-        encodeURIComponent(movie) +
-        "&include_adult=false&language=en-US&page=1",
-      API_OPTIONS
+      tmdbUrl("search/movie", {
+        query: movie,
+        include_adult: "false",
+        language: "en-US",
+        page: "1",
+      })
     );
     if (!data.ok) return [];
     const json = await data.json();

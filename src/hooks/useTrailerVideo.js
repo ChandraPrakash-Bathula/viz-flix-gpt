@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { API_OPTIONS } from "../utils/constants";
+import { tmdbUrl } from "../utils/constants";
 import { useDispatch, useSelector } from "react-redux";
 import { addTrailerVideo } from "../utils/movieSlice";
 
@@ -14,10 +14,7 @@ const useTrailerVideo = (movie_id) => {
   
   const getMovieVideos = async () => {
     const data = await fetch(
-      "https://api.themoviedb.org/3/movie/" +
-        movie_id +
-        "/videos?language=en-US",
-      API_OPTIONS
+      tmdbUrl("movie/" + movie_id + "/videos", { language: "en-US" })
     );
     if (!data.ok) return;
     const json = await data.json();

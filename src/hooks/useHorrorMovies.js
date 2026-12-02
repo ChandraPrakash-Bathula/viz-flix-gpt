@@ -1,4 +1,4 @@
-import { API_OPTIONS } from "../utils/constants";
+import { tmdbUrl } from "../utils/constants";
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { addHorrorMovies } from "../utils/movieSlice";
@@ -12,10 +12,13 @@ const useHorrorMovies = () => {
 
   const getHorrorMovies = async () => {
     const data = await fetch(
-      "https://api.themoviedb.org/3/discover/movie?with_genres=" +
-        HORROR_GENRE_ID +
-        "&sort_by=popularity.desc&include_adult=false&language=en-US&page=1",
-      API_OPTIONS
+      tmdbUrl("discover/movie", {
+        with_genres: String(HORROR_GENRE_ID),
+        sort_by: "popularity.desc",
+        include_adult: "false",
+        language: "en-US",
+        page: "1",
+      })
     );
     if (!data.ok) return;
     const json = await data.json();
