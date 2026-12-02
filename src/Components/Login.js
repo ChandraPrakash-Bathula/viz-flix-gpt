@@ -89,9 +89,8 @@ const Login = () => {
         email.current.value,
         password.current.value
       )
-        .then((userCredential) => {
-          // Signed in
-          // ...
+        .then(() => {
+          // Signed in: Header's onAuthStateChanged stores the user and navigates
         })
         .catch((error) => {
           const errorCode = error.code;

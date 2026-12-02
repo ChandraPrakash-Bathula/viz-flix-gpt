@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import language from "../utils/languageConstants";
 import { useDispatch, useSelector } from "react-redux";
-import openai from "../utils/openAI";
-import { API_OPTIONS, OPENAI_KEY } from "../utils/constants";
+import { tmdbUrl } from "../utils/constants";
 import { addGptMovieResult } from "../utils/gptSlice";
 
 const GptSearchBar = ({ searchText, setSearchText, triggerSearch, setTriggerSearch }) => {
@@ -11,56 +10,52 @@ const GptSearchBar = ({ searchText, setSearchText, triggerSearch, setTriggerSear
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  //searching Movie in TMDB
+  //searching Movie in TMDB (via our serverless proxy, api/tmdb.js)
   const searchMovieTMDB = async (movie) => {
     const data = await fetch(
-      "https://api.themoviedb.org/3/search/movie?query=" +
-        encodeURIComponent(movie) +
-        "&include_adult=false&language=en-US&page=1",
-      API_OPTIONS
+      tmdbUrl("search/movie", {
+        query: movie,
+        include_adult: "false",
+        language: "en-US",
+        page: "1",
+      })
     );
+    if (!data.ok) return [];
     const json = await data.json();
-    return json.results;
+    return json.results ?? [];
   };
 
   const handleGptSearchclick = async () => {
-    if (!searchText || searchText.trim() === "") return;
+    const query = (searchText ?? "").trim();
+    if (!query || loading) return;
 
     try {
       setLoading(true);
       setError(null);
 
-      if (!OPENAI_KEY || OPENAI_KEY.trim() === "" || OPENAI_KEY.startsWith("YOUR_")) {
-        throw new Error(
-          "OpenAI API Key is missing. Please configure your REACT_APP_OPENAI_KEY in the environment or .env file."
-        );
-      }
-
-      const gptQuery =
-        "Act as a Movie Recommendation System and suggest some movies for the query :" +
-        searchText +
-        ". And only give me names of 5 movies, in a comma seperated way like the example result given ahead. Example Result : Shankar Dada MBBS, King, Sholay, Gadar, Khaleja. ";
-
-      const gptSearchResults = await openai.chat.completions.create({
-        messages: [{ role: "user", content: gptQuery }],
-        model: "gpt-3.5-turbo",
+      // Ask our serverless function (api/gpt-search.js), which holds the OpenAI key
+      const resp = await fetch("/api/gpt-search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query }),
       });
-
-      if (!gptSearchResults.choices[0]?.message?.content) {
-        throw new Error("No movie suggestions found from OpenAI.");
+      if (!resp.ok) {
+        throw new Error("GPT search is unavailable right now. Please try again later.");
       }
+      const { content } = await resp.json();
 
-      const gptMovies = gptSearchResults?.choices[0]?.message?.content
+      const gptMovies = (content ?? "")
         .split(",")
-        .map((m) => m.trim())
+        .map((m) => m.trim().replace(/\.$/, ""))
         .filter((m) => m.length > 0);
 
       if (gptMovies.length === 0) {
-        throw new Error("Failed to parse movie titles from OpenAI response.");
+        throw new Error("No movie suggestions found. Try a different search.");
       }
 
-      const promiseArray = gptMovies.map((movie) => searchMovieTMDB(movie));
-      const tmdbresults = await Promise.all(promiseArray);
+      const tmdbresults = await Promise.all(
+        gptMovies.map((movie) => searchMovieTMDB(movie))
+      );
 
       dispatch(
         addGptMovieResult({ movieNames: gptMovies, movieResults: tmdbresults })
