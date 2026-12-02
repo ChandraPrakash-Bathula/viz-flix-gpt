@@ -7,6 +7,8 @@ const VideoBackground = ({ movie_id }) => {
 
   useTrailerVideo(movie_id);
 
+  if (!trailerVideo?.key) return <div className="w-screen aspect-video bg-black" />;
+
   return (
     <>
       <div className="w-screen">

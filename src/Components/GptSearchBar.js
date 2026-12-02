@@ -1,7 +1,6 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import language from "../utils/languageConstants";
 import { useDispatch, useSelector } from "react-redux";
-import openai from "../utils/openAI";
 import { API_OPTIONS } from "../utils/constants";
 import { addGptMovieResult } from "../utils/gptSlice";
 
@@ -10,48 +9,62 @@ const GptSearchBar = () => {
   const languageKey = useSelector((store) => store.config.language);
 
   const searchText = useRef(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(null);
 
   //searching Movie in TMDB
   const searchMovieTMDB = async (movie) => {
     const data = await fetch(
-      //  https://api.themoviedb.org/3/search/movie?query=Khaleja&include_adult=false&language=en-US&page=1
-
       "https://api.themoviedb.org/3/search/movie?query=" +
-        movie +
+        encodeURIComponent(movie) +
         "&include_adult=false&language=en-US&page=1",
       API_OPTIONS
     );
+    if (!data.ok) return [];
     const json = await data.json();
-    return json.results;
+    return json.results ?? [];
   };
 
   const handleGptSearchclick = async () => {
-    //console.log(searchText.current.value);
+    const query = searchText.current.value.trim();
+    if (!query || isLoading) return;
 
-    //Make a call to openAI Gpt API and get movie results
+    setErrorMessage(null);
+    setIsLoading(true);
 
-    const gptQuery =
-      "Act as a Movie Recommendation System and suggest some movies for the query :" +
-      searchText.current.value +
-      ". And only give me names of 5 movies, in a comma seperated way like the example result given ahead. Example Result : Shankar Dada MBBS, King, Sholay, Gadar, Khaleja. ";
+    try {
+      // Ask our serverless function (api/gpt-search.js), which holds the OpenAI key
+      const resp = await fetch("/api/gpt-search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query }),
+      });
+      if (!resp.ok) throw new Error("GPT search failed: " + resp.status);
+      const { content } = await resp.json();
 
-    const gptSearchResults = await openai.chat.completions.create({
-      messages: [{ role: "user", content: gptQuery }],
-      model: "gpt-3.5-turbo",
-    });
-    //console.log(gptSearchResults.choices[0]?.message?.content);
+      const gptMovies = (content ?? "")
+        .split(",")
+        .map((movie) => movie.trim().replace(/\.$/, ""))
+        .filter(Boolean);
 
-    if (!gptSearchResults.choices[0]?.message?.content) return "error";
+      if (!gptMovies.length) {
+        setErrorMessage("No suggestions found. Try a different search.");
+        return;
+      }
 
-    const gptMovies = gptSearchResults?.choices[0]?.message?.content.split(",");
+      const tmdbresults = await Promise.all(
+        gptMovies.map((movie) => searchMovieTMDB(movie))
+      );
 
-    const promiseArray = gptMovies.map((movie) => searchMovieTMDB(movie));
-
-    const tmdbresults = await Promise.all(promiseArray);
-
-    dispatch(
-      addGptMovieResult({ movieNames: gptMovies, movieResults: tmdbresults })
-    );
+      dispatch(
+        addGptMovieResult({ movieNames: gptMovies, movieResults: tmdbresults })
+      );
+    } catch (error) {
+      console.error(error);
+      setErrorMessage("Something went wrong while searching. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -68,13 +81,19 @@ const GptSearchBar = () => {
             placeholder={language[languageKey].gptSearchPlaceholder}
           ></input>
           <button
-            className="py-2 px-2 md:px-4 rounded-lg bg-red-600 text-white col-span-3 m-4"
+            className="py-2 px-2 md:px-4 rounded-lg bg-red-600 text-white col-span-3 m-4 disabled:opacity-60"
             onClick={handleGptSearchclick}
+            disabled={isLoading}
           >
-            {language[languageKey].search}
+            {isLoading ? "..." : language[languageKey].search}
           </button>
         </form>
       </div>
+      {errorMessage && (
+        <p className="text-center text-red-500 font-bold bg-black bg-opacity-70 w-full md:w-1/2 mx-auto p-2">
+          {errorMessage}
+        </p>
+      )}
     </>
   );
 };

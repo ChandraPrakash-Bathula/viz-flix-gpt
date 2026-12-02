@@ -16,6 +16,7 @@ const Header = () => {
   const dispatch = useDispatch();
   const user = useSelector((store) => store.user);
   const showGptSearch = useSelector((store) => store.gpt.showGptSearch);
+  const languageKey = useSelector((store) => store.config.language);
 
   const handleSignOut = () => {
     signOut(auth)
@@ -67,6 +68,7 @@ const Header = () => {
           {showGptSearch && (
             <select
               className="bg-gray-800 text-white p-2 m-2 rounded-md"
+              value={languageKey}
               onChange={handleLanguageChange}
             >
               {SUPPORTED_LANGUAGES.map((language) => (

@@ -19,12 +19,13 @@ const useTrailerVideo = (movie_id) => {
         "/videos?language=en-US",
       API_OPTIONS
     );
+    if (!data.ok) return;
     const json = await data.json();
+    const videos = json.results ?? [];
 
-    const filterData = json.results.filter((video) => video.type === "Trailer");
-    const trailer = filterData.length ? filterData[0] : json.results[0];
-    // setTrailerId(trailer.key)
-    dispatch(addTrailerVideo(trailer));
+    const filterData = videos.filter((video) => video.type === "Trailer");
+    const trailer = filterData.length ? filterData[0] : videos[0];
+    if (trailer) dispatch(addTrailerVideo(trailer));
   };
 
   useEffect(() => {
