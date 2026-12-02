@@ -7,17 +7,19 @@ const useTopRatedMovies = () => {
   const dispatch = useDispatch();
   const topRatedMovies = useSelector((store) => store.movies.topRatedMovies);
 
-  const getTopRatedMovies = async () => {
-    const data = await fetch(
-      tmdbUrl("movie/top_rated", { language: "en-US", page: "1" })
-    );
-    const json = await data.json();
-    //console.log(json.results);
-    dispatch(addTopRatedMovies(json.results));
-  };
   useEffect(() => {
-    !topRatedMovies && getTopRatedMovies();
-  }, []);
+    if (topRatedMovies) return;
+
+    const getTopRatedMovies = async () => {
+      const data = await fetch(
+        tmdbUrl("movie/top_rated", { language: "en-US", page: "1" })
+      );
+      if (!data.ok) return;
+      const json = await data.json();
+      dispatch(addTopRatedMovies(json.results ?? []));
+    };
+    getTopRatedMovies();
+  }, [dispatch, topRatedMovies]);
 };
 
 export default useTopRatedMovies;
